@@ -1,12 +1,17 @@
 """
 RideService: the interface of the Ride Management subsystem (Sprint 3).
 
-The operation names come from our Sprint 3 document. Built so far: post_ride (US4).
+The operation names come from our Sprint 3 document.
+Built so far: post_ride (US4), and get_ride, open_seats, luggage_space_left,
+estimated_fare, and estimated_share (US8).
 """
 
 from datetime import datetime, time, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.utils import timezone
+
+from places import services as place_service
 
 from .models import Ride
 
@@ -46,3 +51,64 @@ def post_ride(organizer, meeting_point, destination, ride_option, date,
         luggage_space=luggage_space,
         status=Ride.OPEN,
     )
+
+
+def get_ride(ride_id):
+    """One ride with its places and ride option, or None if it does not exist (US8)."""
+    return (
+        Ride.objects.select_related("organizer", "meeting_point", "destination", "ride_option")
+        .filter(pk=ride_id)
+        .first()
+    )
+
+
+def accepted_riders(ride):
+    """
+    How many riders the organizer has accepted.
+
+    This is always 0 for now, because asking to join (US10) and accepting
+    riders (US13) are not built yet. When they are, this will count the
+    accepted requests, and the open seats and shares below will update with it.
+    """
+    return 0
+
+
+def open_seats(ride):
+    return ride.seats_offered - accepted_riders(ride)
+
+
+def luggage_space_left(ride):
+    """Bags the ride still has room for. Accepted riders' bags come off this with US13."""
+    return ride.luggage_space
+
+
+def trip_distance(ride):
+    """Miles from the meeting point to the destination (straight line)."""
+    return place_service.distance(ride.meeting_point, ride.destination)
+
+
+def estimated_fare(ride):
+    """
+    US8 / FR15: base fare + per-mile rate x distance, rounded to the nearest dollar.
+    """
+    miles = Decimal(str(trip_distance(ride)))
+    fare = ride.ride_option.base_fare + ride.ride_option.per_mile_rate * miles
+    return fare.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+
+
+def split_fare(fare, people):
+    """Split a fare equally, to the cent. Example: $84 split by 4 people is $21.00 each."""
+    return (Decimal(fare) / people).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def people_in_ride(ride, viewer):
+    """The organizer, the accepted riders, and the viewer if they are not the organizer."""
+    people = 1 + accepted_riders(ride)
+    if viewer != ride.organizer:
+        people += 1
+    return people
+
+
+def estimated_share(ride, viewer):
+    """US8: the estimated fare divided by everyone who would be in the ride, including the viewer."""
+    return split_fare(estimated_fare(ride), people_in_ride(ride, viewer))
