@@ -1,5 +1,6 @@
-from datetime import time, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.test import TestCase
 from django.urls import reverse
@@ -150,3 +151,106 @@ class RideDetailsTests(TestCase):
         self.client.force_login(self.rider)
         response = self.client.get(reverse("rides:detail", args=[9999]))
         self.assertEqual(response.status_code, 404)
+
+
+class SearchRidesTests(TestCase):
+    """US7: search for rides."""
+
+    def setUp(self):
+        self.organizer = make_student("dev1@pitt.edu", "Dev Shah")
+        self.rider = make_student("maya1@pitt.edu", "Maya Lee")
+        self.client.force_login(self.rider)
+        self.tomorrow = timezone.localdate() + timedelta(days=1)
+        self.airport = place("Pittsburgh International Airport")
+        self.cathedral = place("Cathedral of Learning")
+
+    def make_ride(self, **changes):
+        data = {
+            "organizer": self.organizer,
+            "meeting_point": self.airport,
+            "destination": self.cathedral,
+            "ride_option": RideOption.objects.get(name="UberXL"),
+            "date": self.tomorrow,
+            "window_start": time(18, 0),
+            "window_end": time(18, 30),
+            "seats_offered": 5,
+            "luggage_space": 5,
+        }
+        data.update(changes)
+        return Ride.objects.create(**data)
+
+    def search(self, **changes):
+        params = {
+            "meeting_point": self.airport.pk,
+            "destination": self.cathedral.pk,
+            "date": self.tomorrow.isoformat(),
+            "earliest": "17:30",
+            "latest": "19:00",
+        }
+        params.update(changes)
+        return self.client.get(reverse("rides:search"), params)
+
+    def test_search_finds_a_matching_open_ride(self):
+        ride = self.make_ride()
+        response = self.search()
+        self.assertContains(response, reverse("rides:detail", args=[ride.pk]))
+        self.assertContains(response, "6:00 PM to 6:30 PM")
+        self.assertContains(response, "5 open seats")
+        # $84 estimate split between the organizer and Maya
+        self.assertContains(response, "estimated share $42.00 per person")
+
+    def test_search_leaves_out_rides_that_do_not_match(self):
+        other_destination = self.make_ride(destination=place("PPG Paints Arena"))
+        other_date = self.make_ride(date=self.tomorrow + timedelta(days=1))
+        too_late = self.make_ride(window_start=time(20, 0), window_end=time(20, 30))
+        cancelled = self.make_ride(status=Ride.CANCELLED)
+        full = self.make_ride(status=Ride.FULL)
+        response = self.search()
+        for ride in [other_destination, other_date, too_late, cancelled, full]:
+            self.assertNotContains(response, reverse("rides:detail", args=[ride.pk]))
+
+    def test_window_that_only_partly_overlaps_still_counts(self):
+        ride = self.make_ride(window_start=time(18, 45), window_end=time(19, 30))
+        response = self.search(earliest="18:00", latest="19:00")
+        self.assertContains(response, reverse("rides:detail", args=[ride.pk]))
+
+    def test_no_rides_found_message(self):
+        response = self.search()
+        self.assertContains(response, "No rides were found.")
+
+    def test_search_for_a_time_that_already_passed_today_finds_nothing(self):
+        # From Chen's review: at 3 PM, a search for today from 1 to 2 PM is already
+        # over, so it should not show a ride that leaves between 1:30 and 3:30 PM.
+        day = date(2026, 12, 1)
+        ride = self.make_ride(date=day, window_start=time(13, 30), window_end=time(15, 30))
+        noon = timezone.make_aware(datetime(2026, 12, 1, 12, 0))
+        three_pm = timezone.make_aware(datetime(2026, 12, 1, 15, 0))
+
+        with mock.patch("django.utils.timezone.now", return_value=noon):
+            found = list(services.search_rides(self.airport, self.cathedral, day, time(13, 0), time(14, 0)))
+        self.assertIn(ride, found)
+
+        with mock.patch("django.utils.timezone.now", return_value=three_pm):
+            found = list(services.search_rides(self.airport, self.cathedral, day, time(13, 0), time(14, 0)))
+        self.assertNotIn(ride, found)
+
+    def test_a_posted_ride_shows_up_in_search(self):
+        # US4: a posted ride appears in searches for its places and date.
+        self.client.force_login(self.organizer)
+        self.client.post(
+            reverse("rides:post"),
+            {
+                "meeting_point": self.airport.pk,
+                "destination": self.cathedral.pk,
+                "ride_option": RideOption.objects.get(name="UberX").pk,
+                "date": self.tomorrow.isoformat(),
+                "window_start": "18:00",
+                "window_end": "18:30",
+                "seats_offered": "",
+                "luggage_space": "",
+            },
+        )
+        ride = Ride.objects.get()
+        self.client.force_login(self.rider)
+        response = self.search()
+        self.assertContains(response, reverse("rides:detail", args=[ride.pk]))

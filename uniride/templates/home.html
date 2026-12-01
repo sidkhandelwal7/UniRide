@@ -10,9 +10,8 @@
       <p>What do you want to do?</p>
       <div class="actions">
         <a class="big-button" href="{% url 'rides:post' %}">Post a ride</a>
-        <button class="big-button" type="button" disabled>Find a ride</button>
+        <a class="big-button" href="{% url 'rides:search' %}">Find a ride</a>
       </div>
-      <p class="small">Finding rides is coming next.</p>
     {% else %}
       {# US2 and US19: unverified students see this instead of the ride buttons. #}
       {% include "accounts/_verify_prompt.html" %}

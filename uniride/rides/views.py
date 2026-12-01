@@ -1,11 +1,12 @@
 from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.utils import timezone
 
 from accounts.decorators import verified_required
 
 from . import services
-from .forms import PostRideForm
+from .forms import PostRideForm, SearchRidesForm
 
 
 @verified_required
@@ -46,3 +47,31 @@ def ride_detail(request, ride_id):
         "estimated_share": services.estimated_share(ride, request.user),
     }
     return render(request, "rides/ride_detail.html", context)
+
+
+@verified_required
+def search_rides(request):
+    """US7: search for rides by place, date, and time."""
+    university = request.user.university
+    results = None  # None means the student has not searched yet
+    if request.GET:
+        form = SearchRidesForm(request.GET, university=university)
+        if form.is_valid():
+            found = services.search_rides(
+                form.cleaned_data["meeting_point"],
+                form.cleaned_data["destination"],
+                form.cleaned_data["date"],
+                form.cleaned_data["earliest"],
+                form.cleaned_data["latest"],
+            )
+            results = [
+                {
+                    "ride": ride,
+                    "open_seats": services.open_seats(ride),
+                    "estimated_share": services.estimated_share(ride, request.user),
+                }
+                for ride in found
+            ]
+    else:
+        form = SearchRidesForm(university=university, initial={"date": timezone.localdate()})
+    return render(request, "rides/search.html", {"form": form, "results": results})

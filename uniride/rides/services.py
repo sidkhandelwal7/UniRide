@@ -2,8 +2,8 @@
 RideService: the interface of the Ride Management subsystem (Sprint 3).
 
 The operation names come from our Sprint 3 document.
-Built so far: post_ride (US4), and get_ride, open_seats, luggage_space_left,
-estimated_fare, and estimated_share (US8).
+Built so far: post_ride (US4), search_rides (US7), and get_ride, open_seats,
+luggage_space_left, estimated_fare, and estimated_share (US8).
 """
 
 from datetime import datetime, time, timedelta
@@ -50,6 +50,41 @@ def post_ride(organizer, meeting_point, destination, ride_option, date,
         seats_offered=seats_offered,
         luggage_space=luggage_space,
         status=Ride.OPEN,
+    )
+
+
+def search_rides(meeting_point, destination, date, earliest=None, latest=None):
+    """
+    US7: open rides between these two places on this date whose departure
+    window overlaps the time the student is looking for.
+
+    earliest and latest are optional. If they are blank, any time that day
+    counts. For today, rides whose window already ended are left out, and a
+    search for a time that is already over finds nothing.
+    """
+    if earliest is None:
+        earliest = time(0, 0)
+    if latest is None:
+        latest = time(23, 59)
+    if date == timezone.localdate():
+        now = timezone.localtime().time().replace(second=0, microsecond=0)
+        earliest = max(earliest, now)
+    if earliest > latest:
+        # The time the student asked for is already over today, so no ride can match.
+        return Ride.objects.none()
+
+    # Two windows overlap when each one starts before the other one ends.
+    return (
+        Ride.objects.filter(
+            status=Ride.OPEN,
+            meeting_point=meeting_point,
+            destination=destination,
+            date=date,
+            window_start__lte=latest,
+            window_end__gte=earliest,
+        )
+        .select_related("organizer", "meeting_point", "destination", "ride_option")
+        .order_by("window_start")
     )
 
 

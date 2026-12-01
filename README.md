@@ -51,9 +51,9 @@ All of the code is in the `uniride/` folder.
 
 | Subsystem (Sprint 3) | Folder | Status |
 | -------------------- | ------ | ------ |
-| Web UI | `uniride/templates/` and `uniride/static/` for the shared layout, plus the `views.py`, `forms.py`, and `templates/` inside each app | Home, create account, sign in, verification, post a ride, and ride details pages |
+| Web UI | `uniride/templates/` and `uniride/static/` for the shared layout, plus the `views.py`, `forms.py`, and `templates/` inside each app | Home, create account, sign in, verification, post a ride, find a ride, and ride details pages |
 | Accounts & Verification | `uniride/accounts/` | Create account, email verification, sign in, and sign out work |
-| Ride Management | `uniride/rides/` | Post a ride and ride details with the fare estimate work |
+| Ride Management | `uniride/rides/` | Post a ride, find a ride, and ride details with the fare estimate work |
 | Ride Coordination | `uniride/coordination/` | Placeholder |
 | Notifications | `uniride/notifications/` | Sends the verification email |
 | Places & Maps | `uniride/places/` | List of Pitt places and the distance between them |
@@ -127,8 +127,9 @@ These commands are for the Terminal on macOS. The Windows versions are in the co
 4. Sign in with the account you made. The home page should say "Hi," and your name, and ask you to verify your Pitt email.
 5. Look in the terminal where the server is running. Copy the link from the "Verify your UniRide account" email and open it. You should see "Your Pitt email is verified" and a **Verified Pitt student** badge.
 6. Click **Post a ride**. Pick a meeting point, a destination, and a ride option, then click **Post ride**. You should see "Your ride is posted" and the ride's page with its estimated fare.
-7. Click **Sign out**. You should see "You are signed out."
-8. Stop the server and run the tests:
+7. Go back to the home page and click **Find a ride**. Pick the same two places and today's date, leave the times blank, and click **Search**. Your ride should be in the results. (To see it the way another student would, make and verify a second account in a private browser window.)
+8. Click **Sign out**. You should see "You are signed out."
+9. Stop the server and run the tests:
 
    ```
    python manage.py test
@@ -209,7 +210,13 @@ The ride page shows the meeting point, destination, date, departure window, ride
 
 Two things to know: the distance is a straight line between the two places, because we do not have a map service yet (US9), and the base fares and per-mile rates are our own estimates, not real Uber or Lyft prices. Accepting riders (US13) is not built yet, so for now the share is split between the organizer and the person looking.
 
-**How to use it:** after you post a ride, UniRide opens its page. Rides will also open from the search results (US7).
+**How to use it:** after you post a ride, UniRide opens its page. You can also open a ride from the search results.
+
+### Find a ride (US7)
+
+A verified student searches for rides by starting place, destination, and date, and can also give a time range. The places come from the same list used for posting. The results only show open rides with the same places and date whose departure window overlaps the searched times. Rides whose window already ended today are left out. Each result shows the departure window, the open seats, and the estimated share per person, and opens the ride's page. If nothing matches, the page says that no rides were found.
+
+**How to use it:** sign in with a verified account, click **Find a ride** on the home page, fill in the form, and click **Search**. Leave both times blank to see every ride that day.
 
 ### Admin site
 
@@ -218,7 +225,7 @@ The Django admin site shows the saved tables. Make an admin user with `python ma
 ## What does not work yet
 
 - After signing in, the student sees the home page. US19 says it should be the My Rides page (US12), which is not built yet.
-- Finding a ride (US7) and asking to join (US10). The **Find a ride** and **Ask to join** buttons are turned off, and the `coordination` app is a placeholder.
+- Asking to join a ride (US10) and accepting or declining requests (US13). The **Ask to join** button is turned off, and the `coordination` app is a placeholder.
 - The estimated share does not go down when a rider is accepted yet, because accepting riders (US13) is not built.
 - Editing a profile (US3).
 - Ride emails (requests, cancellations, reminders). Only the verification email is built.
