@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Find a ride - UniRide{% endblock %}
+
+{% block content %}
+  <h1>Find a ride</h1>
+  <p>Find a ride that other Pitt students posted and see your estimated share of the fare.</p>
+
+  <form method="get" class="card">
+    {% include "accounts/_form_fields.html" %}
+    <button class="big-button" type="submit">Search</button>
+  </form>
+
+  {% if results is not None %}
+    <h2>Results</h2>
+    {% if results %}
+      <ul class="results">
+        {% for result in results %}
+          <li class="card">
+            <a href="{% url 'rides:detail' result.ride.pk %}">
+              <strong>{{ result.ride.meeting_point }} to {{ result.ride.destination }}</strong>
+            </a>
+            <p>
+              {{ result.ride.date|date:"D, M j" }}, leaving
+              {{ result.ride.window_start|time:"g:i A" }} to {{ result.ride.window_end|time:"g:i A" }}
+            </p>
+            <p>
+              {{ result.ride.ride_option }} &middot;
+              {{ result.open_seats }} open seat{{ result.open_seats|pluralize }} &middot;
+              estimated share ${{ result.estimated_share }} per person
+              {% if result.ride.organizer == user %}(your ride){% endif %}
+            </p>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="notice">No rides were found. Try another time, or post your own ride.</p>
+    {% endif %}
+  {% endif %}
+{% endblock %}

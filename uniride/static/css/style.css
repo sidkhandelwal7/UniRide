@@ -187,6 +187,20 @@ h2 {
   font-size: 20px;
 }
 
+/* Search results (US7) */
+.results {
+  padding: 0;
+  list-style: none;
+}
+
+.results li {
+  margin-bottom: 12px;
+}
+
+.results p {
+  margin: 4px 0 0;
+}
+
 .badge {
   display: inline-block;
   padding: 4px 10px;

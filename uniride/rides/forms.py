@@ -105,3 +105,36 @@ class PostRideForm(forms.ModelForm):
             self.add_error("luggage_space", "Luggage space cannot be negative.")
 
         return cleaned
+
+
+class SearchRidesForm(forms.Form):
+    """US7: search for rides. It uses the same list of places as posting a ride."""
+
+    meeting_point = forms.ModelChoiceField(queryset=None, label="From", empty_label="Choose a place")
+    destination = forms.ModelChoiceField(queryset=None, label="To", empty_label="Choose a place")
+    date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    earliest = forms.TimeField(
+        required=False,
+        label="Leaving after (optional)",
+        widget=forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+    )
+    latest = forms.TimeField(
+        required=False,
+        label="Leaving before (optional)",
+        widget=forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+        help_text="Leave both times blank to see every ride that day.",
+    )
+
+    def __init__(self, *args, university=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        places = place_service.list_places(university)
+        self.fields["meeting_point"].queryset = places
+        self.fields["destination"].queryset = places
+
+    def clean(self):
+        cleaned = super().clean()
+        earliest = cleaned.get("earliest")
+        latest = cleaned.get("latest")
+        if earliest and latest and latest <= earliest:
+            self.add_error("latest", "The second time must be after the first one.")
+        return cleaned
