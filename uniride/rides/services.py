@@ -59,7 +59,8 @@ def search_rides(meeting_point, destination, date, earliest=None, latest=None):
     window overlaps the time the student is looking for.
 
     earliest and latest are optional. If they are blank, any time that day
-    counts. For today, rides whose window already ended are left out.
+    counts. For today, rides whose window already ended are left out, and a
+    search for a time that is already over finds nothing.
     """
     if earliest is None:
         earliest = time(0, 0)
@@ -68,6 +69,9 @@ def search_rides(meeting_point, destination, date, earliest=None, latest=None):
     if date == timezone.localdate():
         now = timezone.localtime().time().replace(second=0, microsecond=0)
         earliest = max(earliest, now)
+    if earliest > latest:
+        # The time the student asked for is already over today, so no ride can match.
+        return Ride.objects.none()
 
     # Two windows overlap when each one starts before the other one ends.
     return (

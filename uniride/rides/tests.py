@@ -1,5 +1,6 @@
-from datetime import time, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.test import TestCase
 from django.urls import reverse
@@ -216,6 +217,22 @@ class SearchRidesTests(TestCase):
     def test_no_rides_found_message(self):
         response = self.search()
         self.assertContains(response, "No rides were found.")
+
+    def test_search_for_a_time_that_already_passed_today_finds_nothing(self):
+        # From Chen's review: at 3 PM, a search for today from 1 to 2 PM is already
+        # over, so it should not show a ride that leaves between 1:30 and 3:30 PM.
+        day = date(2026, 12, 1)
+        ride = self.make_ride(date=day, window_start=time(13, 30), window_end=time(15, 30))
+        noon = timezone.make_aware(datetime(2026, 12, 1, 12, 0))
+        three_pm = timezone.make_aware(datetime(2026, 12, 1, 15, 0))
+
+        with mock.patch("django.utils.timezone.now", return_value=noon):
+            found = list(services.search_rides(self.airport, self.cathedral, day, time(13, 0), time(14, 0)))
+        self.assertIn(ride, found)
+
+        with mock.patch("django.utils.timezone.now", return_value=three_pm):
+            found = list(services.search_rides(self.airport, self.cathedral, day, time(13, 0), time(14, 0)))
+        self.assertNotIn(ride, found)
 
     def test_a_posted_ride_shows_up_in_search(self):
         # US4: a posted ride appears in searches for its places and date.
