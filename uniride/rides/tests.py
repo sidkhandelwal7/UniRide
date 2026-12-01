@@ -1,12 +1,15 @@
 from datetime import time, timedelta
+from decimal import Decimal
 
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import University, User
+from places import services as place_service
 from places.models import Location
 
+from . import services
 from .models import Ride, RideOption
 
 
@@ -58,8 +61,9 @@ class PostRideTests(TestCase):
 
     def test_ride_is_saved_as_open_with_default_seats_and_luggage(self):
         response = self.post()
-        self.assertRedirects(response, reverse("home"))
         ride = Ride.objects.get()
+        # After posting, the organizer sees their ride's page (US8).
+        self.assertRedirects(response, reverse("rides:detail", args=[ride.pk]))
         self.assertEqual(ride.status, Ride.OPEN)
         self.assertEqual(ride.organizer, self.organizer)
         self.assertEqual(ride.seats_offered, 3)
@@ -92,3 +96,57 @@ class PostRideTests(TestCase):
         response = self.post()
         self.assertRedirects(response, reverse("accounts:verify_first"))
         self.assertFalse(Ride.objects.exists())
+
+
+class RideDetailsTests(TestCase):
+    """US8: view ride details."""
+
+    def setUp(self):
+        self.organizer = make_student("dev1@pitt.edu", "Dev Shah")
+        self.rider = make_student("maya1@pitt.edu", "Maya Lee")
+        self.ride = Ride.objects.create(
+            organizer=self.organizer,
+            meeting_point=place("Pittsburgh International Airport"),
+            destination=place("Cathedral of Learning"),
+            ride_option=RideOption.objects.get(name="UberXL"),
+            date=timezone.localdate() + timedelta(days=1),
+            window_start=time(18, 0),
+            window_end=time(18, 30),
+            seats_offered=5,
+            luggage_space=5,
+        )
+
+    def test_details_page_shows_the_ride(self):
+        self.client.force_login(self.rider)
+        response = self.client.get(reverse("rides:detail", args=[self.ride.pk]))
+        for text in [
+            "Pittsburgh International Airport (rideshare pickup)",
+            "Cathedral of Learning (Forbes Ave)",
+            "6:00 PM to 6:30 PM",
+            "UberXL",
+            "Open seats",
+            "5 bags",
+            "Dev Shah",
+            "Verified Pitt student",
+            "About 15.8 miles",
+            "$84 (estimate)",
+        ]:
+            self.assertContains(response, text)
+
+    def test_estimated_fare_uses_base_fare_rate_and_distance(self):
+        # The airport to the Cathedral of Learning is about 15.8 miles in a straight line.
+        self.assertEqual(place_service.distance(self.ride.meeting_point, self.ride.destination), 15.8)
+        # UberXL: $5.00 + $5.00 x 15.8 miles = $84
+        self.assertEqual(services.estimated_fare(self.ride), Decimal("84"))
+
+    def test_estimated_share_counts_everyone_including_the_viewer(self):
+        # The example in US8: $84 with the organizer, 2 accepted riders, and the viewer is $21.00.
+        self.assertEqual(services.split_fare(Decimal("84"), 4), Decimal("21.00"))
+        # Nobody is accepted yet (US13), so a rider who joins would split it with the organizer.
+        self.assertEqual(services.estimated_share(self.ride, self.rider), Decimal("42.00"))
+        self.assertEqual(services.estimated_share(self.ride, self.organizer), Decimal("84.00"))
+
+    def test_unknown_ride_shows_not_found(self):
+        self.client.force_login(self.rider)
+        response = self.client.get(reverse("rides:detail", args=[9999]))
+        self.assertEqual(response.status_code, 404)

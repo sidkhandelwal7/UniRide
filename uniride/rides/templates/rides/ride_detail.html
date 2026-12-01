@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}{{ ride.meeting_point }} to {{ ride.destination }} - UniRide{% endblock %}
+
+{% block content %}
+  <h1>{{ ride.meeting_point }} to {{ ride.destination }}</h1>
+
+  {% if ride.status != "open" %}
+    <p class="notice">This ride is {{ ride.get_status_display|lower }}.</p>
+  {% endif %}
+
+  <dl class="details card">
+    <dt>Meeting point</dt>
+    <dd>{{ ride.meeting_point }}</dd>
+    <dt>Destination</dt>
+    <dd>{{ ride.destination }}</dd>
+    <dt>Date</dt>
+    <dd>{{ ride.date|date:"l, F j, Y" }}</dd>
+    <dt>Departure window</dt>
+    <dd>{{ ride.window_start|time:"g:i A" }} to {{ ride.window_end|time:"g:i A" }}</dd>
+    <dt>Ride option</dt>
+    <dd>{{ ride.ride_option }}</dd>
+    <dt>Open seats</dt>
+    <dd>{{ open_seats }}</dd>
+    <dt>Luggage space</dt>
+    <dd>{{ luggage_left }} bag{{ luggage_left|pluralize }}</dd>
+    <dt>Organizer</dt>
+    <dd>
+      {{ ride.organizer.name }}
+      {% if ride.organizer.is_verified %}<span class="badge">Verified Pitt student</span>{% endif %}
+    </dd>
+  </dl>
+
+  <h2>Cost</h2>
+  <dl class="details card">
+    <dt>Trip distance</dt>
+    <dd>About {{ distance }} miles (straight line)</dd>
+    <dt>Estimated fare</dt>
+    <dd>${{ estimated_fare }} (estimate)</dd>
+    <dt>{% if is_organizer %}Estimated share per person{% else %}Your estimated share if you join{% endif %}</dt>
+    <dd>
+      <strong>${{ estimated_share }}</strong>
+      ({{ people }} {{ people|pluralize:"person,people" }} splitting ${{ estimated_fare }})
+    </dd>
+  </dl>
+  <p class="small">
+    This is an estimate from the ride option's base fare and per-mile rate. The
+    real price comes from Uber or Lyft when the ride is booked. Riders pay the
+    organizer outside UniRide.
+  </p>
+
+  {% if not is_organizer %}
+    <button class="big-button" type="button" disabled>Ask to join</button>
+    <p class="small">Asking to join a ride (US10) is coming next.</p>
+  {% endif %}
+{% endblock %}
