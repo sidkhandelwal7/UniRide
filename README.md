@@ -243,6 +243,8 @@ We follow GitHub Flow. `main` always has working code, and every change goes thr
 | ----------- | ----------------- | ------- |
 | Feature | `feature/<description>` | `feature/verify-email` |
 | Bugfix | `bugfix/<description>` | `bugfix/login-redirect` |
+| Cleanup | `cleanup/<description>` | `cleanup/old-comments` |
+| Docs | `docs/<description>` | `docs/final-readme` |
 | Main | `main` | `main` |
 
 Our rules:

@@ -25,10 +25,9 @@ def find_university(email):
     domain = email.lower().split("@")[-1]
     return University.objects.filter(email_domain=domain).first()
 
-#Requires name, email, and password to register 
 
 def register(name, email, password):
-    """Create a new, unverified account (US1)."""
+    """Create a new, unverified account from a name, Pitt email, and password (US1)."""
     return User.objects.create_user(
         email=email,
         name=name,

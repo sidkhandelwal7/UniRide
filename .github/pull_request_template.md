@@ -16,7 +16,7 @@ Closes #
 
 ## Checklist
 
-- [ ] Branch name is `feature/<description>` or `bugfix/<description>`
+- [ ] Branch name follows our rules in the README (`feature/`, `bugfix/`, `cleanup/`, or `docs/`)
 - [ ] All tests pass on my machine and CI is green
 - [ ] README is updated if this changes how to use or run the app
 - [ ] A teammate (not me) left a review comment on a specific line
