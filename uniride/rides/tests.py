@@ -1,8 +1,11 @@
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from io import StringIO
 from unittest import mock
 
-from django.test import TestCase
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -254,3 +257,30 @@ class SearchRidesTests(TestCase):
         self.client.force_login(self.rider)
         response = self.search()
         self.assertContains(response, reverse("rides:detail", args=[ride.pk]))
+
+
+@override_settings(DEBUG=True)
+class DemoDataTests(TestCase):
+    """The add_demo_data command we use to set up the live demo."""
+
+    def test_command_makes_two_verified_students_and_a_ride(self):
+        call_command("add_demo_data", stdout=StringIO())
+        for email in ["dev.demo@pitt.edu", "maya.demo@pitt.edu"]:
+            student = User.objects.get(email=email)
+            self.assertTrue(student.is_verified)
+            self.assertTrue(student.check_password("uniride-demo-1530"))
+        ride = Ride.objects.get()
+        self.assertEqual(ride.organizer.email, "dev.demo@pitt.edu")
+        self.assertEqual(ride.date, timezone.localdate() + timedelta(days=1))
+
+    def test_running_it_twice_does_not_make_copies(self):
+        call_command("add_demo_data", stdout=StringIO())
+        call_command("add_demo_data", stdout=StringIO())
+        self.assertEqual(User.objects.filter(email__endswith=".demo@pitt.edu").count(), 2)
+        self.assertEqual(Ride.objects.count(), 1)
+
+    @override_settings(DEBUG=False)
+    def test_command_does_not_run_on_a_real_server(self):
+        with self.assertRaises(CommandError):
+            call_command("add_demo_data", stdout=StringIO())
+        self.assertFalse(User.objects.filter(email__endswith=".demo@pitt.edu").exists())
