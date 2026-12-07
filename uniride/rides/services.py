@@ -60,8 +60,12 @@ def search_rides(meeting_point, destination, date, earliest=None, latest=None):
 
     earliest and latest are optional. If they are blank, any time that day
     counts. For today, rides whose window already ended are left out, and a
-    search for a time that is already over finds nothing.
+    search for a time that is already over finds nothing. A search for a day
+    that already passed finds nothing too.
     """
+    if date < timezone.localdate():
+        # That day is over, so every ride on it already left.
+        return Ride.objects.none()
     if earliest is None:
         earliest = time(0, 0)
     if latest is None:

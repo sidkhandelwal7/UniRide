@@ -1,4 +1,5 @@
 from django import forms
+from django.utils import timezone
 
 from places import services as place_service
 
@@ -130,6 +131,15 @@ class SearchRidesForm(forms.Form):
         places = place_service.list_places(university)
         self.fields["meeting_point"].queryset = places
         self.fields["destination"].queryset = places
+        # The date picker starts at today, so days that already passed are grayed out.
+        self.fields["date"].widget.attrs["min"] = timezone.localdate().isoformat()
+
+    def clean_date(self):
+        # Every ride on a day that already passed has left, so there is nothing to find.
+        date = self.cleaned_data["date"]
+        if date < timezone.localdate():
+            raise forms.ValidationError("That date already passed. Pick today or a later date.")
+        return date
 
     def clean(self):
         cleaned = super().clean()

@@ -218,6 +218,16 @@ class SearchRidesTests(TestCase):
         response = self.search()
         self.assertContains(response, "No rides were found.")
 
+    def test_search_for_a_day_that_already_passed_shows_a_message(self):
+        yesterday = timezone.localdate() - timedelta(days=1)
+        ride = self.make_ride(date=yesterday)
+        response = self.search(date=yesterday.isoformat())
+        self.assertContains(response, "That date already passed. Pick today or a later date.")
+        self.assertNotContains(response, reverse("rides:detail", args=[ride.pk]))
+        # The search itself doesn't return old rides either.
+        found = list(services.search_rides(self.airport, self.cathedral, yesterday))
+        self.assertEqual(found, [])
+
     def test_search_for_a_time_that_already_passed_today_finds_nothing(self):
         # From Chen's review: at 3 PM, a search for today from 1 to 2 PM is already
         # over, so it should not show a ride that leaves between 1:30 and 3:30 PM.
