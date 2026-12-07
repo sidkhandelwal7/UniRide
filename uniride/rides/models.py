@@ -3,7 +3,7 @@ Ride Management subsystem (Sprint 3).
 
 This app owns the RideOption and Ride classes from our analysis object model.
 RideBoard is not a table: its post and search operations are functions in
-services.py (post_ride now, search_rides with US7).
+services.py (post_ride and search_rides).
 """
 
 from django.conf import settings

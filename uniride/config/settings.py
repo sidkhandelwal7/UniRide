@@ -46,11 +46,11 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     # UniRide: one app per application subsystem from Sprint 3
-    "accounts",  # Accounts & Verification (built in Sprint 4)
-    "rides",  # Ride Management (placeholder)
-    "coordination",  # Ride Coordination (placeholder)
-    "notifications",  # Notifications (placeholder)
-    "places",  # Places & Maps (placeholder)
+    "accounts",  # Accounts & Verification
+    "rides",  # Ride Management
+    "coordination",  # Ride Coordination (not built yet)
+    "notifications",  # Notifications
+    "places",  # Places & Maps
 ]
 
 MIDDLEWARE = [
