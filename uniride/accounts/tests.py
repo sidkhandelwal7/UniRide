@@ -71,6 +71,24 @@ class SignInAndOutTests(TestCase):
         self.assertContains(response, "Hi, Jay Patel")
         self.assertContains(response, "Sign out")
 
+    def test_sign_in_goes_back_to_the_page_the_student_wanted(self):
+        # A signed-out student opens Find a ride, so they get sent to sign in first.
+        response = self.client.get(reverse("rides:search"))
+        sign_in_link = response.url
+        self.assertIn("next=", sign_in_link)
+        response = self.client.post(
+            sign_in_link, {"email": "jay1@pitt.edu", "password": "ride-share-42"}
+        )
+        # After signing in they go back to Find a ride, not the home page.
+        self.assertRedirects(response, reverse("rides:search"), fetch_redirect_response=False)
+
+    def test_sign_in_does_not_follow_a_link_to_another_website(self):
+        response = self.client.post(
+            reverse("accounts:sign_in") + "?next=https://example.com/",
+            {"email": "jay1@pitt.edu", "password": "ride-share-42"},
+        )
+        self.assertRedirects(response, reverse("home"), fetch_redirect_response=False)
+
     def test_wrong_password_shows_one_generic_message(self):
         response = self.client.post(
             reverse("accounts:sign_in"),

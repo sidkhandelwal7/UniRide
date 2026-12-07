@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from . import services
@@ -31,6 +32,10 @@ def register(request):
 
 def sign_in(request):
     """US19: sign in with email and password."""
+    # If a signed-out student tries to open a page like Find a ride, Django
+    # sends them here with ?next=/rides/search/ in the address. The form posts
+    # back to the same address, so we still have it after they sign in.
+    next_page = request.GET.get("next", "")
     if request.method == "POST":
         form = SignInForm(request.POST)
         if form.is_valid():
@@ -40,6 +45,14 @@ def sign_in(request):
                 password=form.cleaned_data["password"],
             )
             if user is not None:
+                # Go back to the page they wanted, but only if it is on our own
+                # site, so a link can't send students to some other website.
+                if url_has_allowed_host_and_scheme(
+                    next_page,
+                    allowed_hosts={request.get_host()},
+                    require_https=request.is_secure(),
+                ):
+                    return redirect(next_page)
                 # US19 says to open My Rides here. That page is not built yet,
                 # so we go to the home page for now.
                 return redirect("home")
